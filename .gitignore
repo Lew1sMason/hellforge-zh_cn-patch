@@ -8,5 +8,6 @@
 !/work/dump_res.py
 !/work/build_launcher_preview.py
 !/work/scan_launcher_diff.py
+!/work/build_launcher_0.5.0.py
 !/work/smoke_launcher_preview.ps1
 **/__pycache__/

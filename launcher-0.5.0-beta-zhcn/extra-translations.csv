@@ -1,0 +1,64 @@
+original,translation,methods,note
+04   GALACTIC WAR,04   银河战争,!XamlIlPopulate,0.5.0 新增导航项
+05   CONSOLE,05   控制台,!XamlIlPopulate,0.4.0 中为 04，编号变化
+06   SETTINGS,06   设置,!XamlIlPopulate,0.4.0 中为 05，编号变化
+GALACTIC WAR,银河战争,InitializePlanets,银河战争页标题
+Take the game's files from your own game,从你自己的游戏中取用游戏文件,AddSyncIndexRow,0.5.0 新增：模组同步取文件
+"The parts of a host's mods that are the game's own files under their own names are written from your game, and only the rest downloads. Indexing your game once finds the ones a mod renamed too: about a minute per game build and a few GB of memory, while no session runs. The index is hashes only, kept in the installation's temp folder.",主机的模组中，那些以原本名称存在的游戏自身文件会从你的游戏中写入，只有其余部分需要下载。为游戏建立一次索引，也能找出被模组改过名的文件：每个游戏版本约需一分钟和数 GB 内存，且需在没有会话运行时进行。索引只包含哈希，保存在安装目录的 temp 文件夹中。,AddSyncIndexRow,0.5.0 新增：索引说明
+Index my game,为我的游戏建立索引,AddSyncIndexRow,0.5.0 新增按钮
+Indexing...,正在建立索引……,AddSyncIndexRow,0.5.0 新增进度
+No copy of the game is on this PC to take them from: a host's mods download whole.,这台电脑上没有游戏副本可供取用：主机的模组会整份下载。,AddSyncIndexRow,0.5.0 新增提示
+Your game is indexed (,你的游戏已建立索引（,AddSyncIndexRow,0.5.0 新增状态
+"): the parts of a host's mods that are the game's own files, under any name, are written from your game, and only the rest downloads.",）：主机的模组中，那些在任何名称下属于游戏自身文件的部分会从你的游戏中写入，只有其余部分需要下载。,AddSyncIndexRow,0.5.0 新增状态
+Fingerprints every resource of ,为以下内容的每个资源生成指纹：,AddSyncIndexRow,0.5.0 新增按钮说明
+Waits until the session ends: indexing reads the whole game and takes a few GB of memory.,需等会话结束：建立索引会读取整个游戏，并占用数 GB 内存。,AddSyncIndexRow,0.5.0 新增按钮说明
+War and planets,战争与星球,InitializePlanets,页面副标题
+"Pick the war your sessions play. With Custom planets, click a planet to choose who holds it and what fights there; every HellForge player in a lobby you host plays with your planets.",选择你的会话所进行的战争。使用“自定义星球”时，点击一颗星球即可决定它由谁占据、那里有什么在战斗；你作为主机的大厅中，每位 HellForge 玩家都会使用你的星球。,InitializePlanets,页面说明
+Only changed,仅显示已更改,.ctor,星球过滤器
+Reset all,全部重置,InitializePlanets,重置按钮
+Play Custom planets,游玩自定义星球,InitializePlanets,按钮
+"Your planets are for the Custom planets war. The next session plays another war, shown here as it is.",你的星球属于“自定义星球”战争。下一次会话将进行另一种战争，此处按原样显示。,InitializePlanets,提示
+WAR,战争,.ctor,战况表列头
+PLANET,星球,.ctor,战况表列头
+HellForge war,HellForge 战争,!XamlIlPopulate,战争来源单选项
+"One war shared by every HellForge player, with its own major orders and dispatches. Your missions count towards it. The backend reads it from HellForge's war server before the game starts and every minute while you play. Without a connection the last fetched war is used.",所有 HellForge 玩家共享的一场战争，拥有自己的主要指令与战报，你的任务会计入其中。后端会在游戏启动前以及游玩期间每分钟从 HellForge 的战争服务器读取它。没有连接时使用最近一次获取的战争。,!XamlIlPopulate,战争来源说明
+War server,战争服务器,!XamlIlPopulate,服务器地址标签
+"For testing a server of your own. Leave it empty for HellForge's. An address on this PC can be http, any other must be https.",用于测试你自己的服务器。留空则使用 HellForge 的服务器。本机地址可以用 http，其他地址必须是 https。,!XamlIlPopulate,服务器地址说明
+Custom planets,自定义星球,!XamlIlPopulate,战争来源单选项
+"All planets open, with the planets you change on the map: click one to pick who holds it, its subfactions, and enemies that surge or don't appear (a Jet Brigade with a Hulk surge). Everyone in a lobby you host plays with your planets. A change reaches the game within a minute while you play.",所有星球开放，并在地图上使用你改动过的星球：点击一颗星球即可选择它由谁占据、它的子阵营，以及会涌现或不出现的敌人（例如伴随 Hulk 涌现的喷气旅）。你作为主机的大厅中，每位玩家都会使用你的星球。游玩期间，改动会在一分钟内传进游戏。,!XamlIlPopulate,战争来源说明
+"To hand HellForge to a friend or install it on another PC, copy this installation's own installer, HellForge ",要把 HellForge 交给朋友或安装到另一台电脑，请复制本安装自带的安装程序 HellForge ,ShowKeptInstaller,安装副本段落·前段
+" MB), to a USB stick or a shared folder. Each copy is checked against its SHA-256. ", MB），存到 U 盘或共享文件夹。每份副本都会校验其 SHA-256。,ShowKeptInstaller,安装副本段落·中段
+"Your friend still needs their own HELLDIVERS 2 on Steam, with Steam running and signed in for the ownership check, and the game build HellForge runs: Steam's download of build ",你的朋友仍需在 Steam 上拥有自己的 HELLDIVERS 2，Steam 需正在运行并已登录以通过所有权检查，还需要 HellForge 所用的游戏版本：Steam 下载的版本 ,ShowKeptInstaller,安装副本段落·后段
+", or a downpatch file (below).",，或下补丁文件（见下文）。,ShowKeptInstaller,安装副本段落·结尾
+Copy the installer...,复制安装程序……,!XamlIlPopulate;MoveNext,按钮
+"Make a downpatch file to let a friend install HellForge from their own Steam copy of HELLDIVERS 2, even if Steam's download of build ",制作下补丁文件，好让朋友用他们自己的 Steam 版 HELLDIVERS 2 安装 HellForge，即使 Steam 已无法下载版本 ,InitializeDownpatch,下补丁段落·前段
+ ever stops working. It is made from your Steam game (it must be the same build as your friend's) and this installation's copy. HellForge doesn't host these; you make one and share it yourself., 也是如此。它由你的 Steam 游戏（必须与朋友的版本相同）和本安装的副本生成。HellForge 不托管这些文件；由你制作并自行分享。,InitializeDownpatch,下补丁段落·后段
+Make a downpatch file...,制作下补丁文件……,!XamlIlPopulate;MoveNext,按钮
+Updates keep,更新保留,!XamlIlPopulate,保留版本标题
+earlier versions,个旧版本,!XamlIlPopulate,保留版本单位
+About 0.6 GB each; ,每个约 0.6 GB；,ShowKeepCost,保留版本说明
+ kept now (, 个当前保留（,ShowKeepCost,保留版本说明
+ GB). The oldest goes only when , GB）。最旧的版本只会在以下情况被删除：,ShowKeepCost,保留版本说明
+"an update would keep more, never the version you just came from. Pick the version to play with in the bottom-left corner.",更新需要保留更多版本时；你刚用过的那个版本永远不会被删除。可在左下角选择要游玩的版本。,ShowKeepCost,保留版本说明
+LANGUAGES,语言,!XamlIlPopulate,分区标题
+"Every text language is in the game copy. A voice other than English is a free pack from Steam: add it here, then choose it in the game's options, which list only the voices in the copy. Only the packs listed are known for this build.",所有文本语言都包含在游戏副本中。英语以外的语音是来自 Steam 的免费语言包：在此添加，然后在游戏选项中选用，选项只列出副本中已有的语音。此处只列出本版本已知的语言包。,!XamlIlPopulate,语言说明
+"Steam downloads a pack for you: open the Steam console (steam://open/console), paste the pack's command and press Enter. When Steam says ""Depot download complete"", an Add button appears.",让 Steam 为你下载语言包：打开 Steam 控制台（steam://open/console），粘贴该语言包的命令并回车。Steam 显示“Depot download complete”后会出现“添加”按钮。,AddLanguageNotes,语言说明
+"Or HellForge downloads it: you approve a sign-in in the Steam app on your phone (a QR code; no password is typed here). HellForge uses it only to download from Steam under your licence and keeps it for later downloads, as the Mods page's asset fetch does; Sign out of Steam deletes it.",或由 HellForge 下载：你在手机上的 Steam 应用里批准登录（一个二维码；此处不会输入密码）。HellForge 只用它凭你的许可从 Steam 下载，并会保留以便后续下载，与“模组”页获取资源时相同；在 Steam 中退出登录即会删除。,AddLanguageNotes,语言说明
+Copy command,复制命令,AddConsoleCommand,语言包按钮
+Download through HellForge instead,改用 HellForge 下载,LanguageRow,语言包按钮
+Add ,添加 ,LanguageRow,语言包按钮前缀
+Download ,下载 ,LanguageRow,语言包按钮前缀
+", installed in Steam",，已在 Steam 中安装,LanguageState,语言包状态
+"downloaded by Steam, ready to add",已由 Steam 下载，可以添加,LanguageState,语言包状态
+in the game copy,已在游戏副本中,LanguageState,语言包状态
+Remove,移除,RemoveLanguageButton;<RemoveLanguageButton>b__0,语言包按钮
+Deletes the pack's ,删除该语言包的 ,RemoveLanguageButton,语言包按钮说明
+ files (, 个文件（,RemoveLanguageButton,语言包按钮说明
+) from the game copy. It can be added again.,），从游戏副本中移除。可以重新添加。,RemoveLanguageButton,语言包按钮说明
+UPDATES,更新,!XamlIlPopulate,分区标题
+Check for a newer HellForge when the launcher opens,启动器打开时检查是否有更新的 HellForge,!XamlIlPopulate,更新选项
+"When the launcher opens it reads HellForge's list of releases from GitHub (api.github.com) and says in the sidebar when one is newer. Nothing is downloaded or installed, and the request says nothing about you or your PC: as with any web request, GitHub sees your IP address. Off, the launcher asks nothing. Applies the next time the launcher opens.",启动器打开时会从 GitHub（api.github.com）读取 HellForge 的发布列表，若有更新的版本会在侧栏提示。不会下载或安装任何内容，该请求也不会透露你或你电脑的信息：与任何网络请求一样，GitHub 会看到你的 IP 地址。关闭后，启动器不会发出请求。在下次打开启动器时生效。,!XamlIlPopulate,更新选项说明
+Find supported game files,查找受支持的游戏文件,InitializeSetup,安装向导步骤
+Delete Steam's download after copying (frees about ,复制完成后删除 Steam 的下载（约释放 ,InitializeSetup,安装向导选项
+ GB), GB）,InitializeSetup,安装向导选项
+s,,ModsSummaryText;AddModSyncCard;ModChanges;ComparedText,中文计数不需要复数后缀
