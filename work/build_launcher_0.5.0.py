@@ -66,7 +66,10 @@ def build_plan(old, new, translations, reviewed=(), extras=()):
             explicit[offset] = translation
             if offset in plan and plan[offset][1] != translation:
                 overrides.append({"location": location(ref), "previous": plan[offset][1], "explicit": translation})
-            plan[offset] = (int(ref["token"], 16), translation)
+            if translation == ref["text"]:
+                plan.pop(offset, None)
+            else:
+                plan[offset] = (int(ref["token"], 16), translation)
 
     for ref in old["ldstr"]:
         offset = ref["operand_offset"]

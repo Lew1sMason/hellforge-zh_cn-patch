@@ -3,13 +3,13 @@ original,translation,methods,note
 05   CONSOLE,05   控制台,!XamlIlPopulate,0.4.0 中为 04，编号变化
 06   SETTINGS,06   设置,!XamlIlPopulate,0.4.0 中为 05，编号变化
 GALACTIC WAR,银河战争,InitializePlanets,银河战争页标题
-Take the game's files from your own game,从你自己的游戏中取用游戏文件,AddSyncIndexRow,0.5.0 新增：模组同步取文件
-"The parts of a host's mods that are the game's own files under their own names are written from your game, and only the rest downloads. Indexing your game once finds the ones a mod renamed too: about a minute per game build and a few GB of memory, while no session runs. The index is hashes only, kept in the installation's temp folder.",主机的模组中，那些以原本名称存在的游戏自身文件会从你的游戏中写入，只有其余部分需要下载。为游戏建立一次索引，也能找出被模组改过名的文件：每个游戏版本约需一分钟和数 GB 内存，且需在没有会话运行时进行。索引只包含哈希，保存在安装目录的 temp 文件夹中。,AddSyncIndexRow,0.5.0 新增：索引说明
-Index my game,为我的游戏建立索引,AddSyncIndexRow,0.5.0 新增按钮
+Take the game's files from your own game,模组同步时复用本地游戏文件,AddSyncIndexRow,0.5.0 新增：模组同步取文件
+"The parts of a host's mods that are the game's own files under their own names are written from your game, and only the rest downloads. Indexing your game once finds the ones a mod renamed too: about a minute per game build and a few GB of memory, while no session runs. The index is hashes only, kept in the installation's temp folder.",加入主机时，模组中与游戏原版同名的文件可直接从本地游戏副本复用，其余文件才需要下载。建立索引后，也能识别改过名的原版文件。每个游戏构建只需索引一次，约耗时一分钟，占用数 GB 内存，请在没有会话运行时操作。索引只保存文件哈希，位于安装目录的 temp 文件夹中。,AddSyncIndexRow,0.5.0 新增：索引说明
+Index my game,建立游戏文件索引,AddSyncIndexRow,0.5.0 新增按钮
 Indexing...,正在建立索引……,AddSyncIndexRow,0.5.0 新增进度
-No copy of the game is on this PC to take them from: a host's mods download whole.,这台电脑上没有游戏副本可供取用：主机的模组会整份下载。,AddSyncIndexRow,0.5.0 新增提示
-Your game is indexed (,你的游戏已建立索引（,AddSyncIndexRow,0.5.0 新增状态
-"): the parts of a host's mods that are the game's own files, under any name, are written from your game, and only the rest downloads.",）：主机的模组中，那些在任何名称下属于游戏自身文件的部分会从你的游戏中写入，只有其余部分需要下载。,AddSyncIndexRow,0.5.0 新增状态
+No copy of the game is on this PC to take them from: a host's mods download whole.,此电脑没有可供复用的游戏副本。加入主机时将完整下载模组。,AddSyncIndexRow,0.5.0 新增提示
+Your game is indexed (,已建立游戏文件索引（,AddSyncIndexRow,0.5.0 新增状态
+"): the parts of a host's mods that are the game's own files, under any name, are written from your game, and only the rest downloads.",）：加入主机时可从本地副本复用模组中的原版游戏文件，即使文件已改名。其余文件才需要下载。,AddSyncIndexRow,0.5.0 新增状态
 Fingerprints every resource of ,为以下内容的每个资源生成指纹：,AddSyncIndexRow,0.5.0 新增按钮说明
 Waits until the session ends: indexing reads the whole game and takes a few GB of memory.,需等会话结束：建立索引会读取整个游戏，并占用数 GB 内存。,AddSyncIndexRow,0.5.0 新增按钮说明
 War and planets,战争与星球,InitializePlanets,页面副标题
@@ -62,3 +62,44 @@ Find supported game files,查找受支持的游戏文件,InitializeSetup,安装�
 Delete Steam's download after copying (frees about ,复制完成后删除 Steam 的下载（约释放 ,InitializeSetup,安装向导选项
  GB), GB）,InitializeSetup,安装向导选项
 s,,ModsSummaryText;AddModSyncCard;ModChanges;ComparedText,中文计数不需要复数后缀
+"HELLDIVERS 2 build ","HELLDIVERS 2 构建版本 ","FillVersionPicker","左下角游戏构建"
+"  ·  newer","  ·  较新版本","FillVersionPicker","版本列表"
+"
+kept ","
+保留于 ","FillVersionPicker","版本保留日期"
+"Plays with HellForge ","当前使用 HellForge ","AppendRuntimeLines;MoveNext","运行版本前缀"
+" (the version list, bottom left).","（可在左下角版本列表中切换）。","AppendRuntimeLines","运行版本说明"
+" now (switched in ","（切换耗时 ","MoveNext","切换完成中段"
+" s)."," 秒）。","MoveNext","切换完成后缀"
+"Switching...","正在切换版本……","MoveNext","版本切换中"
+"The switch did not happen: ","未能切换版本：","MoveNext","版本切换错误"
+"Versions don't switch while an inventory sync runs.","同步库存期间无法切换版本。","Refusal","版本切换限制"
+"Versions don't switch while setup runs.","安装期间无法切换版本。","Refusal","版本切换限制"
+"Versions don't switch while a session runs.","会话运行期间无法切换版本。","Refusal","版本切换限制"
+"Log in to HELLDIVERS 2 and pass the title screen. This updates when the capture is done.","登录 HELLDIVERS 2 并通过标题画面。采集完成后此处会更新。","OpenGameForSync;WatchSyncProgress","同步期间提示的两处调用"
+" Your premium content stays locked in the game until you sync again."," 在重新同步前，游戏内的付费内容仍处于锁定状态。","UpdatePlaySync","旧快照卡片后半句"
+"Review import","查看导入","!XamlIlPopulate","档案导入按钮的两处调用"
+" — before "," — 操作前备份：","<UpdateImportControls>b__6_0","备份下拉项固定前缀，保留记录自带的原因"
+"HellForge local backend: ","HellForge local backend: ","BackendMessage","保留用于去除后端错误前缀的原文匹配键"
+"Find a planet or sector","查找星球或分区",".ctor","银河战争搜索框"
+" sector","分区","ShowPlanetPanel","星球卡片分区后缀"
+"Super Earth","超级地球","FactionName","星球卡片默认阵营名称"
+"ENEMY","敌方阵营","AddEnemyChoice","星球卡片标题"
+"SUBFACTIONS","子阵营","AddSubfactionChoice","星球卡片标题"
+"As the war has it","沿用当前战况","AddEnemyChoice;AddSubfactionChoice","星球卡片默认选项"
+"As the war has it (","沿用当前战况（","AddEnemyChoice","星球卡片默认选项前缀"
+")","）","AddEnemyChoice","星球卡片默认选项后缀"
+"Back to the war's own","恢复为当前战况","ShowPlanetPanel","重置单个星球"
+" is back to the war's own.","已恢复为当前战况。","<ShowPlanetPanel>b__1","重置单个星球提示"
+"Every planet is back to the war's own.","所有星球已恢复为当前战况。","<InitializePlanets>b__511_0","重置全部星球提示"
+" The next session plays with it.","下次会话将使用此设置。","SavePlanets","保存后的会话提示"
+"Not in this war.","未参与当前战争。","Describe","星球战况"
+"Held by the ","由 ","Describe","星球战况前缀"
+", a liberation."," 占领，可执行解放任务。","Describe","星球战况后缀"
+", no missions."," 占领，目前没有任务。","Describe","星球战况后缀"
+"Super Earth's, no missions.","由超级地球控制，目前没有任务。","Describe","星球战况"
+"Super Earth.","由超级地球控制。","Describe","星球战况"
+"Super Earth's, under attack by the ","由超级地球控制，正遭到以下阵营进攻：","Describe","星球防御战况"
+"Surging: ","增援敌军：","Describe","星球战况"
+"Left out: ","排除敌军：","Describe","星球战况"
+".","。","Describe","星球战况句号"
