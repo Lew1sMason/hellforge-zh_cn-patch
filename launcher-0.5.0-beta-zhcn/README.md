@@ -1,66 +1,31 @@
-# launcher-0.5.0-beta-zhcn
+# HellForge 0.5.0-beta 简中启动器补丁
 
-0.5.0-beta（806685d）的简中汉化。译文还是 0.4.0 那份主表，按调用点对齐移植过来，另外补了 0.5.0 新加的界面。
+适用于 Windows 官方发行包内的 `0.5.0-beta`（`806685d8`）。汉化移植和补译以 [PR #1](https://github.com/Lew1sMason/hellforge-zh_cn-patch/pull/1) 为基础。补丁包含启动器、Steam 下载对话框和三项档案模板说明。
 
-## 0.4.0 的包装不上
+## 构建拖拽包
 
-`install.bat` 里三个文件的 SHA-256 是写死的，0.4.0 的值。0.5.0 换了启动器，三个全对不上，脚本在 `:check` 就停了：
+在仓库根目录运行：
 
-```
-File missing, unreadable, or SHA-256 mismatch: "...\app\launcher\HellForge.Launcher.dll"
-```
-
-跟拖拽方式无关，是版本对不上。
-
-## 文件
-
-| 路径 | 用途 |
-|---|---|
-| `installer/manifest.json` | 0.5.0-beta 三个文件的原版与汉化后哈希 |
-| `installer/batch/install.bat` | 拖拽安装，替换前逐个校验 |
-| `installer/batch/uninstall.bat` | 拖拽卸载，从 `backup\` 恢复 |
-| `extra-translations.csv` | 0.5.0 新增或改写文案的译文，`original,translation,methods,note` |
-| `../work/build_launcher_0.5.0.py` | 从 0.4.0 原件加主表重建 0.5.0 的两个 DLL |
-
-## 造一次
-
-```
-python work/build_launcher_0.5.0.py \
-  --input-dir  path\to\HellForge-0.4.0\backup\app\launcher \
-  --target-dir path\to\HellForge\app\launcher
+```powershell
+python -B work/build_launcher_0.5.0.py `
+  --input-dir work/original-launcher-0.4.0-beta `
+  --target-dir HellForge-0.5.0-beta-workspace/app/launcher
 ```
 
-`--input-dir` 放没改过的 0.4.0 两个 DLL，`--target-dir` 放**没改过**的 0.5.0 两个 DLL。读它们，写 `build\0.5.0\`，目标目录一个字节都不动。
+`--input-dir` 放原版 0.4 的两个 DLL。`--target-dir` 指向官方 0.5 的 `app/launcher`，其上一级应有 `app-build.json` 与 `profile-templates.json`。脚本校验原件并生成 `work/release-0.5.0-beta/HellForge-0.5.0-beta-zhcn-806685d8.zip`。如需更换输出目录，可在本仓库的 `work` 下指定 `--out`。
 
-跑完先看 `build\0.5.0\build-report.json`：
+- `translation-diff.csv` 是应用人工裁定前的双 DLL 差异扫描，含旧、新调用位置和可复用译文。
+- `reviewed-callpoints.csv` 记录已核对的迁移位置，绑定本版原件哈希。它补充扫描器的自动对齐。
+- `extra-translations.csv` 是本版补译和改写文案。出现明确的本版译文与旧译冲突时，以本版补译为准，覆盖情况写入 `build-report.json`。
+- `build-report.json` 记录实际补丁数量和仍待审的旧调用位置。未确认的候选保持原文。
+- `installer/manifest.json` 记录允许的原版哈希。ZIP 中的 `manifest.json` 和 `install.bat` 一起生成，使用同一份原件和补丁哈希。
 
-- `launcher_callpoints` / `steam_callpoints`：落位数量
-- `unresolved` 里 `text-absent` 是 0.4.0 有、0.5.0 删掉的文案，可以放着
-- `unresolved` 里 `ambiguous:N` 是同一句在 N 处引用，得人来定，改 `extra-translations.csv` 的 `methods` 字段限定位置
+## 安装与卸载
 
-脚本自己会把全部 `ldstr` 读回来比一遍文本，对不上直接抛错，不会写出半成品。
+解压整个 ZIP，关闭工作中的 HellForge 后，把包含 `app` 的 HellForge 根目录拖到 `install.bat`。看到 `Install OK.` 即完成。卸载时把同一个根目录拖到 `uninstall.bat`，看到 `Uninstall OK.` 表示已恢复。保留解压目录里的 `backup`，其中存放安装前的三份原件。
 
-## 装
+## 本地验证
 
-1. 关掉 HellForge。
-2. HellForge 安装目录拖到 `install.bat`。
-3. `Install OK.` 就完事。卸装拖 `uninstall.bat`。
+用官方 Windows 0.5 的 `806685d8` 原件构建，读回核对 Launcher 的 3,884 处和 SteamDownload 的 394 处字符串调用。补丁保留 PR #1 的覆盖，另复用 20 处 Launcher 旧译。档案模板仅修改三个 `description`。
 
-`backup\` 里是安装目录的原件，别删。
-
-## 覆盖到哪
-
-启动器 808 个调用点，Steam 下载对话框 11 个，档案模板说明 2 条。3881 条 `ldstr` 全量比对通过。
-
-实机翻过六页：01 开始游戏、02 档案、03 模组、04 银河战争、05 控制台、06 设置。
-
-## 还留英文的地方
-
-- 内置模组的名字和描述（HellForge Editor、Hell Forge Difficulty、Vanilla Plus），走模组清单。
-- 语言包列表里的语言名，走数据。
-- 0.5.0 删掉或改写的 25 条旧译文，位置空着。
-- `设置 > 检查并修复`、启动器自我更新会用原版盖掉这两个 DLL，得重装。
-
-## 启动器再更新
-
-`--target-dir` 指到新版本，`--out` 换个目录，重跑，再逐页对一遍。`pe_meta.py` 不用改。译文表沿用，新增文案进 `extra-translations.csv`。
+从 ZIP 解包，在独立目录验证安装、重复安装、卸载、重复卸载及 SHA-256。篡改输入包中的 JSON 后，安装在备份和覆盖前被拦截。运行中的 HellForge 与 F8 用户界面不在本轮验证范围内。

@@ -157,6 +157,14 @@ def previous_translations(module, old, project):
     return scoped_plan(refs_by_token, project / "steam-download-callpoints.csv")
 
 
+def write_report(path, rows):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.open("w", encoding="utf-8-sig", newline="") as stream:
+        writer = csv.DictWriter(stream, fieldnames=FIELDS)
+        writer.writeheader()
+        writer.writerows(rows)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--old", type=Path, required=True, help="folder with both previous original DLLs")
@@ -179,11 +187,7 @@ def main():
         print(f"  old SHA-256 {hashlib.sha256(old['data']).hexdigest()}")
         print(f"  new SHA-256 {hashlib.sha256(new['data']).hexdigest()}")
 
-    args.out.parent.mkdir(parents=True, exist_ok=True)
-    with args.out.open("w", encoding="utf-8-sig", newline="") as stream:
-        writer = csv.DictWriter(stream, fieldnames=FIELDS)
-        writer.writeheader()
-        writer.writerows(rows)
+    write_report(args.out, rows)
 
 
 if __name__ == "__main__":

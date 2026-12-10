@@ -1,178 +1,78 @@
-"""Rebuild the zh-CN HellForge launcher on top of a 0.5.0-beta assembly.
+"""Build the HellForge 0.5.0-beta zh-CN drag-and-drop package from original DLLs."""
 
-Reads the 0.4.0 launcher assembly plus the 0.4.0 project tables
-(zh-cn-master.csv, sync-callpoints.csv, steam-download-callpoints.csv), resolves
-every approved call point onto the 0.5.0 assembly, then rebuilds the #US heap
-into a new PE section and rewrites the ldstr tokens that point at it.
-
-Matching order for one call point:
-  1. same type + method + IL offset      (0.5.0 kept the layout)
-  2. same type + method + IL offset via the method's string-sequence alignment
-  3. same type + method + unique text
-  4. unique text across the assembly
-  5. unique text under that method name anywhere
-
-Usage:
-    python work/build_launcher_0.5.0.py --target-dir <unpatched 0.5.0 launcher dir>
-
-Writes build/0.5.0/HellForge.Launcher.dll, HellForge.SteamDownload.dll and
-build-report.json. Nothing outside --out is written.
-"""
 import argparse
-import contextlib
-import csv
-import difflib
-import hashlib
-import io
-import json
-import runpy
-import struct
-import sys
 from collections import defaultdict
+import hashlib
+import json
 from pathlib import Path
+import struct
+from tempfile import TemporaryDirectory
+from zipfile import ZIP_DEFLATED, ZipFile
 
-WORK = Path(__file__).resolve().parent
-ROOT = WORK.parent
+from build_launcher_preview import read_assembly, read_csv, translate_profile_descriptions
+from scan_launcher_diff import MODULES, align_calls, call_site, compare, location, previous_translations, write_report
+
+ROOT = Path(__file__).resolve().parent.parent
+PROJECT = ROOT / "launcher-0.5.0-beta-zhcn"
+DLL_PATHS = tuple(f"app/launcher/{module}.dll" for module in MODULES)
+PROFILE_PATH = "app/profile-templates.json"
 USER_STRING = 0x70000000
 
 
-def read_assembly(path, reader):
-    """Load work/pe_meta.py against one file and hand back its globals."""
-    with contextlib.redirect_stderr(io.StringIO()):
-        return runpy.run_path(str(reader), run_name="pe", init_globals={"PATH": str(path)})
-
-
-def read_csv(path):
-    with Path(path).open(encoding="utf-8-sig", newline="") as f:
-        return list(csv.DictReader(f))
-
-
-def locator_matches(ref, locator):
-    """Match 'Type.Method@il_offset' against one ldstr reference."""
-    method, at, offset = locator.rpartition("@")
-    if not at or not offset.isdecimal() or ref["il_offset"] != int(offset):
-        return False
-    if method == ref["method"]:
-        return True
-    if not method.endswith("." + ref["method"]):
-        return False
-    qualifier = method[: -len(ref["method"]) - 1]
-    types = ref["type_path"].split(".")
-    size = len(qualifier.split("."))
-    return any(".".join(types[end - size:end]) == qualifier
-               for end in range(size, len(types) + 1))
-
-
-def align_by_method(src, tgt):
-    """Line up each method's ldstr sequence in both assemblies and pair equal runs."""
-    def bucket(asm):
-        out = defaultdict(list)
-        for r in asm["ldstr"]:
-            out[(r["type_path"], r["method"])].append(r)
-        for refs in out.values():
-            refs.sort(key=lambda r: r["il_offset"])
-        return out
-
-    s, t = bucket(src), bucket(tgt)
-    mapping = {}
-    for key, srefs in s.items():
-        trefs = t.get(key)
-        if not trefs:
-            continue
-        matcher = difflib.SequenceMatcher(
-            None, [r["text"] for r in srefs], [r["text"] for r in trefs], autojunk=False)
-        for block in matcher.get_matching_blocks():
-            for k in range(block.size):
-                mapping[srefs[block.a + k]["operand_offset"]] = trefs[block.b + k]
-    return mapping
-
-
-def build_plan(src, tgt, rows, aligned, stats, unresolved, kind):
-    by_text = defaultdict(list)
-    by_method_text = defaultdict(list)
-    for r in tgt["ldstr"]:
-        by_text[r["text"]].append(r)
-        by_method_text[(r["method"], r["text"])].append(r)
-
-    by_token = defaultdict(list)
-    for r in src["ldstr"]:
-        by_token[int(r["token"], 16)].append(r)
-
+def build_plan(old, new, translations, reviewed=(), extras=()):
     plan = {}
-    for row in rows:
-        refs = by_token.get(int(row["token"], 16), [])
-        hits = [r for r in refs if locator_matches(r, row["locator"])]
-        if len(hits) != 1:
-            stats["source_locator_miss"] += 1
-            continue
-        s = hits[0]
-        if s["text"] != row["original"]:
-            stats["source_text_miss"] += 1
-            continue
-        translation = row["translation"]
-        if translation == row["original"]:
-            stats["identical"] += 1
-            continue
+    matched = align_calls(old["ldstr"], new["ldstr"])
+    old_locations = {location(ref): ref for ref in old["ldstr"]}
+    new_locations = {location(ref): ref for ref in new["ldstr"]}
+    for row in reviewed:
+        previous = old_locations[row["old_location"]]
+        current = new_locations[row["new_location"]]
+        if (previous["text"] != row["original"] or current["text"] != row["original"]
+                or previous["operand_offset"] not in translations or call_site(current) in matched):
+            raise ValueError(f'Invalid reviewed move: {row["new_location"]}')
+        matched[call_site(current)] = (previous, "same")
+    by_operand = defaultdict(list)
+    for ref in new["ldstr"]:
+        by_operand[ref["operand_offset"]].append(ref)
 
-        t, how = aligned.get(s["operand_offset"]), "align"
-        if t is None:
-            same = [r for r in by_text.get(s["text"], [])
-                    if r["type_path"] == s["type_path"] and r["method"] == s["method"]]
-            if len(same) == 1:
-                t, how = same[0], "method-text"
-            else:
-                cands = by_text.get(s["text"], [])
-                mcands = by_method_text.get((s["method"], s["text"]), [])
-                if len(cands) == 1:
-                    t, how = cands[0], "text-unique"
-                elif len(mcands) == 1:
-                    t, how = mcands[0], "method-name-text"
-                else:
-                    reason = "text-absent" if not cands and not mcands else f"ambiguous:{len(cands)}"
-                    stats["unresolved_" + reason] += 1
-                    unresolved.append({"source": row["item_id"], "text": s["text"],
-                                       "method": s["method"], "type": s["type_path"],
-                                       "il": s["il_offset"], "reason": reason,
-                                       "translation": translation})
-                    continue
-        if t["text"] != s["text"]:
-            stats["text_differs"] += 1
-            continue
-        if plan.get(t["operand_offset"], (None, None))[1] not in (None, translation):
-            stats["conflict"] += 1
-            continue
-        plan[t["operand_offset"]] = (int(t["token"], 16), translation)
-        stats[f"mapped_{kind}_{how}"] += 1
-    return plan
+    unresolved, overrides = [], []
+    used_legacy = set()
+    for offset, refs in by_operand.items():
+        candidates = []
+        for ref in refs:
+            match = matched.get(call_site(ref))
+            if match and match[1] == "same" and match[0]["operand_offset"] in translations:
+                candidates.append(translations[match[0]["operand_offset"]][1])
+        # A shared IL instruction can only be patched if all its callers agree.
+        if len(candidates) == len(refs) and len(set(candidates)) == 1:
+            plan[offset] = (int(refs[0]["token"], 16), candidates[0])
+            used_legacy.update(matched[call_site(ref)][0]["operand_offset"] for ref in refs)
 
+    explicit = {}
+    for row in extras:
+        methods = {method.strip() for method in row["methods"].split(";") if method.strip()}
+        refs = [ref for ref in new["ldstr"] if ref["text"] == row["original"]
+                and (not methods or ref["method"] in methods)]
+        if not refs or (not methods and len(refs) != 1):
+            raise ValueError(f'Unresolved explicit translation: {row["original"]!r} ({row["methods"]})')
+        sites = {call_site(ref) for ref in refs}
+        for ref in refs:
+            offset = ref["operand_offset"]
+            if any(call_site(shared) not in sites for shared in by_operand[offset]):
+                raise ValueError(f'Explicit translation would also affect a different method: {location(ref)}')
+            translation = row["translation"]
+            if offset in explicit and explicit[offset] != translation:
+                raise ValueError(f'Conflicting explicit translations: {location(ref)}')
+            explicit[offset] = translation
+            if offset in plan and plan[offset][1] != translation:
+                overrides.append({"location": location(ref), "previous": plan[offset][1], "explicit": translation})
+            plan[offset] = (int(ref["token"], 16), translation)
 
-def apply_extras(tgt, path, plan, stats, unresolved):
-    """Strings that are new in the target version get their own table.
-
-    Columns: original, translation, methods, note. methods is a ';' list of
-    MethodDef names; every reference inside it is rewritten, outside it ignored.
-    """
-    if not Path(path).exists():
-        return plan
-    by_text = defaultdict(list)
-    for r in tgt["ldstr"]:
-        by_text[r["text"]].append(r)
-    for row in read_csv(path):
-        text, translation = row["original"], row["translation"]
-        methods = {m.strip() for m in (row.get("methods") or "").split(";") if m.strip()}
-        cands = [r for r in by_text.get(text, []) if not methods or r["method"] in methods]
-        if not cands or (len(cands) > 1 and not methods):
-            stats["extras_unresolved"] += 1
-            unresolved.append({"source": "extra", "text": text,
-                               "reason": f"matches={len(cands)}", "translation": translation})
-            continue
-        for ref in cands:
-            if plan.get(ref["operand_offset"], (None, None))[1] not in (None, translation):
-                stats["extras_conflict"] += 1
-                continue
-            plan[ref["operand_offset"]] = (int(ref["token"], 16), translation)
-            stats["mapped_extra"] += 1
-    return plan
+    for ref in old["ldstr"]:
+        offset = ref["operand_offset"]
+        if offset in translations and offset not in used_legacy:
+            unresolved.append({"location": location(ref), "original": ref["text"], "translation": translations[offset][1]})
+    return plan, unresolved, overrides
 
 
 def encode_user_string(text):
@@ -274,25 +174,26 @@ def verify(base, built, plan):
     """Every ldstr must read back as either its old text or the approved one."""
     if base["assembly_info"] != built["assembly_info"]:
         raise ValueError("Assembly identity changed")
-    before = {r["operand_offset"]: r for r in base["ldstr"]}
-    after = {r["operand_offset"]: r for r in built["ldstr"]}
+    before = {call_site(r): r for r in base["ldstr"]}
+    after = {call_site(r): r for r in built["ldstr"]}
     if before.keys() != after.keys():
         raise ValueError("IL string instruction locations changed")
-    for offset, ref in before.items():
+    for site, ref in before.items():
+        offset = ref["operand_offset"]
         expected = plan[offset][1] if offset in plan else ref["text"]
-        if after[offset]["text"] != expected:
+        if after[site]["text"] != expected:
             raise ValueError(f"Unexpected text at IL operand {offset}: "
                              f"{after[offset]['text']!r} != {expected!r}")
     return len(before)
 
 
-def write_dll(base, plan, destination, reader):
+def write_dll(base, plan, destination):
     destination = Path(destination)
     destination.parent.mkdir(parents=True, exist_ok=True)
     pending = destination.with_name(destination.name + ".building")
     pending.write_bytes(relocate_metadata(base, plan))
     try:
-        built = read_assembly(pending, reader)
+        built = read_assembly(pending)
         checked = verify(base, built, plan)
         pending.replace(destination)
     finally:
@@ -300,77 +201,115 @@ def write_dll(base, plan, destination, reader):
     return hashlib.sha256(built["data"]).hexdigest(), checked
 
 
-def approved_rows(project):
-    rows = read_csv(project / "zh-cn-master.csv")
-    return [r for r in rows if r["status"] in {"已译", "锁定"}]
+def read_json(path):
+    return json.loads(path.read_text(encoding="utf-8-sig"))
 
 
-def callpoint_rows(path):
-    return [{"item_id": "cp:" + r["method_il"], "token": r["token"], "locator": r["method_il"],
-             "original": r["original"], "translation": r["callpoint_translation"]}
-            for r in read_csv(path)]
+def json_text(value):
+    return json.dumps(value, ensure_ascii=False, indent=2) + "\n"
+
+
+def check_original(path, expected):
+    data = path.read_bytes()
+    if hashlib.sha256(data).hexdigest() != expected:
+        raise ValueError(f"Original SHA-256 mismatch: {path}")
+    return data
+
+
+def package(staging, out, manifest):
+    files = manifest["files"]
+    calls = []
+    for relative, hashes in files.items():
+        windows_path = relative.replace("/", "\\")
+        calls.append(f'call :%~1 {windows_path} {hashes["original"]} {hashes["patched"]} || exit /b 1')
+
+    templates = PROJECT / "installer" / "batch"
+    name = f'HellForge-{manifest["version"]}-zhcn-{manifest["commit"]}.zip'
+    pending = staging / name
+    with ZipFile(pending, "w", compression=ZIP_DEFLATED) as archive:
+        for script in ("install.bat", "uninstall.bat"):
+            text = (templates / script).read_text(encoding="utf-8")
+            if script == "install.bat":
+                if text.count("@PATCH_FILES@") != 1:
+                    raise ValueError("Missing or duplicate patch file placeholder in install.bat")
+                text = text.replace("@PATCH_FILES@", "\n".join(calls))
+            archive.writestr(script, text.replace("\n", "\r\n").encode("utf-8"))
+        for relative in files:
+            archive.write(staging / relative, f"payload/{relative}")
+        archive.writestr("manifest.json", json_text(manifest))
+    with ZipFile(pending) as archive:
+        bad_member = archive.testzip()
+        if bad_member is not None:
+            raise ValueError(f"Invalid ZIP member: {bad_member}")
+    pending.replace(out / name)
+    return name
 
 
 def main():
-    ap = argparse.ArgumentParser(description=__doc__,
-                                 formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--input-dir", required=True,
-                    help="0.4.0 launcher directory holding the untouched 0.4.0 assemblies")
-    ap.add_argument("--target-dir", required=True,
-                    help="0.5.0 launcher directory holding untouched 0.5.0 assemblies")
-    ap.add_argument("--project", default=str(ROOT / "launcher-0.4.0-beta-zhcn"),
-                    help="project directory with the 0.4.0 tables")
-    ap.add_argument("--reader", default=str(WORK / "pe_meta.py"),
-                    help="path to work/pe_meta.py")
-    ap.add_argument("--extras", default=str(ROOT / "launcher-0.5.0-beta-zhcn" / "extra-translations.csv"),
-                    help="hand-written additions for strings new in the target version")
-    ap.add_argument("--out", default=str(ROOT / "build" / "0.5.0"),
-                    help="output directory")
-    args = ap.parse_args()
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--input-dir", type=Path, required=True, help="original 0.4 launcher DLL directory")
+    parser.add_argument("--target-dir", type=Path, required=True, help="original 0.5 app/launcher directory")
+    parser.add_argument("--project", type=Path, default=ROOT / "launcher-0.4.0-beta-zhcn")
+    parser.add_argument("--out", type=Path, default=ROOT / "work" / "release-0.5.0-beta")
+    args = parser.parse_args()
 
-    input_dir, target_dir = Path(args.input_dir), Path(args.target_dir)
-    project, out, reader = Path(args.project), Path(args.out), Path(args.reader)
+    out = args.out.resolve()
+    if not out.is_relative_to(ROOT / "work"):
+        parser.error("--out must be inside this repository's work directory")
+    target = args.target_dir.resolve()
+    inputs = args.input_dir.resolve()
+    if (target.parent.name.lower(), target.name.lower()) != ("app", "launcher"):
+        parser.error("--target-dir must be the original 0.5 app/launcher directory")
+    if out.is_relative_to(target.parent) or out.is_relative_to(inputs):
+        parser.error("--out must be separate from the original files")
+
+    original_manifest = read_json(args.project / "installer" / "manifest.json")["files"]
+    manifest = read_json(PROJECT / "installer" / "manifest.json")
+    for relative in DLL_PATHS:
+        check_original(inputs / Path(relative).name, original_manifest[relative]["original"])
+    target_root = target.parent.parent
+    build = read_json(target_root / "app" / "app-build.json")
+    if any(build[key] != manifest[key] for key in ("version", "commit")):
+        raise ValueError("Unexpected target HellForge build")
+    originals = {relative: check_original(target_root / relative, hashes["original"])
+                 for relative, hashes in manifest["files"].items()}
+    template_entries = read_json(args.project / "profile-template-descriptions.json")
+    template_entries.update(read_json(PROJECT / "profile-template-descriptions.json"))
+    profile_text = translate_profile_descriptions(originals[PROFILE_PATH], template_entries)
+    extras = read_csv(PROJECT / "extra-translations.csv")
+    reviewed = read_csv(PROJECT / "reviewed-callpoints.csv")
+
+    rows = []
+    report = {}
     out.mkdir(parents=True, exist_ok=True)
+    with TemporaryDirectory(dir=out) as directory:
+        staging = Path(directory)
+        for module, relative in zip(MODULES, DLL_PATHS):
+            old = read_assembly(inputs / f"{module}.dll")
+            new = read_assembly(target_root / relative)
+            translations = previous_translations(module, old, args.project)
+            rows.extend(compare(module, old["ldstr"], new["ldstr"], translations))
+            plan, unresolved, overrides = build_plan(
+                old, new, translations,
+                reviewed=reviewed if module == MODULES[0] else (),
+                extras=extras if module == MODULES[0] else (),
+            )
+            destination = staging / relative
+            destination.parent.mkdir(parents=True, exist_ok=True)
+            patched, verified = write_dll(new, plan, destination)
+            manifest["files"][relative]["patched"] = patched
+            report[module] = {"patched_operands": len(plan), "verified_call_sites": verified,
+                              "unmapped_previous_translations": unresolved, "explicit_overrides": overrides}
+            print(f"{module}: {len(plan)} operands patched, {verified} call sites verified, {len(unresolved)} old locations left for review")
 
-    src = read_assembly(input_dir / "HellForge.Launcher.dll", reader)
-    tgt = read_assembly(target_dir / "HellForge.Launcher.dll", reader)
-    aligned = align_by_method(src, tgt)
-    stats, unresolved = defaultdict(int), []
+        (staging / PROFILE_PATH).write_bytes(profile_text)
+        manifest["files"][PROFILE_PATH]["patched"] = hashlib.sha256(profile_text).hexdigest()
+        name = package(staging, out, manifest)
 
-    plan = build_plan(src, tgt, approved_rows(project), aligned, stats, unresolved, "master")
-    scoped = callpoint_rows(project / "modules" / "sync-callpoints.csv")
-    scoped_plan = build_plan(src, tgt, scoped, aligned, stats, unresolved, "scoped")
-    overrides = len(set(plan) & set(scoped_plan))
-    plan.update(scoped_plan)
-    apply_extras(tgt, Path(args.extras), plan, stats, unresolved)
-
-    launcher_sha, checked = write_dll(tgt, plan, out / "HellForge.Launcher.dll", reader)
-
-    steam_src = read_assembly(input_dir / "HellForge.SteamDownload.dll", reader)
-    steam_tgt = read_assembly(target_dir / "HellForge.SteamDownload.dll", reader)
-    steam_plan = build_plan(steam_src, steam_tgt, callpoint_rows(project / "steam-download-callpoints.csv"),
-                            align_by_method(steam_src, steam_tgt), stats, unresolved, "steam")
-    steam_sha, steam_checked = write_dll(steam_tgt, steam_plan, out / "HellForge.SteamDownload.dll", reader)
-
-    report = {
-        "target_launcher_sha256": hashlib.sha256(tgt["data"]).hexdigest(),
-        "patched_launcher_sha256": launcher_sha,
-        "target_steam_sha256": hashlib.sha256(steam_tgt["data"]).hexdigest(),
-        "patched_steam_sha256": steam_sha,
-        "launcher_callpoints": len(plan),
-        "steam_callpoints": len(steam_plan),
-        "scoped_overrides": overrides,
-        "ldstr_verified": checked,
-        "steam_ldstr_verified": steam_checked,
-        "stats": dict(sorted(stats.items())),
-        "unresolved": unresolved,
-    }
-    (out / "build-report.json").write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n",
-                                           encoding="utf-8")
-    print(f"launcher: {len(plan)} call points, {checked} ldstr checked")
-    print(f"steam:    {len(steam_plan)} call points, {steam_checked} ldstr checked")
-    print(f"unresolved rows: {len(unresolved)} (see build-report.json)")
+    write_report(out / "translation-diff.csv", rows)
+    (out / "build-report.json").write_text(json_text(report), encoding="utf-8")
+    print(out / name)
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    main()

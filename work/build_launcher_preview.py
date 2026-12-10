@@ -244,13 +244,7 @@ def build_steam_text(preview, project):
     }
 
 
-def build_profile_text(preview):
-    path = preview / "app" / "profile-templates.json"
-    if not path.resolve(strict=True).is_relative_to(preview):
-        raise ValueError("Template description target escapes the preview")
-    entries_path = ROOT / VERSION / "profile-template-descriptions.json"
-    entries = json.loads(entries_path.read_text(encoding="utf-8-sig"))
-    original_data = path.read_bytes()
+def translate_profile_descriptions(original_data, entries):
     text = original_data.decode("utf-8")
     templates = json.loads(text)["templates"]
     for key, entry in entries.items():
@@ -262,7 +256,17 @@ def build_profile_text(preview):
         if current != original or text.count(original_literal) != 1:
             raise ValueError(f"Unexpected template description for {key}")
         text = text.replace(original_literal, json.dumps(translation, ensure_ascii=False), 1)
-    updated = text.encode("utf-8")
+    return text.encode("utf-8")
+
+
+def build_profile_text(preview):
+    path = preview / "app" / "profile-templates.json"
+    if not path.resolve(strict=True).is_relative_to(preview):
+        raise ValueError("Template description target escapes the preview")
+    entries_path = ROOT / VERSION / "profile-template-descriptions.json"
+    entries = json.loads(entries_path.read_text(encoding="utf-8-sig"))
+    original_data = path.read_bytes()
+    updated = translate_profile_descriptions(original_data, entries)
     if updated != original_data:
         pending = path.with_suffix(".json.building")
         pending.write_bytes(updated)

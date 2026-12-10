@@ -24,9 +24,7 @@ echo Uninstall OK.
 goto done
 
 :files
-call :%~1 app\launcher\HellForge.Launcher.dll c2aa27cd2d71d83bd16835430d94a2e6d3728efc3af5ab7e47d70b2e0df6b41d ee6596a8bff3e7f8eafb95ef97a77add9b7336c4ffee7df2a40a5ccc68802f4a || exit /b 1
-call :%~1 app\launcher\HellForge.SteamDownload.dll 75d3155d9ac4ab6fe868f8de06729ce61dacd6b49e63071692f822e2d2846a24 c3e1ff72d77b8aaffc48b34a2cd999170648082f093b14a5b56b13e3337a51c8 || exit /b 1
-call :%~1 app\profile-templates.json f6e8299e9276bf0c04992a1f00cbedf2a0d33ddcce484cb45ddeeb511e8cbfb3 3298c31bfb05cd47d7150fad30afb036323ed7445a0fcf46c694c1e7e7054f33 || exit /b 1
+@PATCH_FILES@
 exit /b 0
 
 :check
