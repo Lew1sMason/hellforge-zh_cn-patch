@@ -4,14 +4,14 @@ original,translation,methods,note
 06   SETTINGS,06   设置,!XamlIlPopulate,0.4.0 中为 05，编号变化
 GALACTIC WAR,银河战争,InitializePlanets,银河战争页标题
 Take the game's files from your own game,模组同步时复用本地游戏文件,AddSyncIndexRow,0.5.0 新增：模组同步取文件
-"The parts of a host's mods that are the game's own files under their own names are written from your game, and only the rest downloads. Indexing your game once finds the ones a mod renamed too: about a minute per game build and a few GB of memory, while no session runs. The index is hashes only, kept in the installation's temp folder.",加入主机时，模组中与游戏原版同名的文件可直接从本地游戏副本复用，其余文件才需要下载。建立索引后，也能识别改过名的原版文件。每个游戏构建只需索引一次，约耗时一分钟，占用数 GB 内存，请在没有会话运行时操作。索引只保存文件哈希，位于安装目录的 temp 文件夹中。,AddSyncIndexRow,0.5.0 新增：索引说明
+"The parts of a host's mods that are the game's own files under their own names are written from your game, and only the rest downloads. Indexing your game once finds the ones a mod renamed too: about a minute per game build and a few GB of memory, while no session runs. The index is hashes only, kept in the installation's temp folder.",加入主机时，模组中与游戏原版同名的文件可直接从本地游戏副本复用，其余文件才需要下载。建立索引后，也能识别改过名的原版文件。每个游戏构建只需建立一次索引，约耗时一分钟，其间会临时占用数 GB 运行内存（RAM）。请在没有会话运行时操作。索引文件只记录文件哈希，保存在安装目录的 temp 文件夹中。,AddSyncIndexRow,0.5.0 新增：索引说明
 Index my game,建立游戏文件索引,AddSyncIndexRow,0.5.0 新增按钮
 Indexing...,正在建立索引……,AddSyncIndexRow,0.5.0 新增进度
 No copy of the game is on this PC to take them from: a host's mods download whole.,此电脑没有可供复用的游戏副本。加入主机时将完整下载模组。,AddSyncIndexRow,0.5.0 新增提示
 Your game is indexed (,已建立游戏文件索引（,AddSyncIndexRow,0.5.0 新增状态
 "): the parts of a host's mods that are the game's own files, under any name, are written from your game, and only the rest downloads.",）：加入主机时可从本地副本复用模组中的原版游戏文件，即使文件已改名。其余文件才需要下载。,AddSyncIndexRow,0.5.0 新增状态
 Fingerprints every resource of ,为以下内容的每个资源生成指纹：,AddSyncIndexRow,0.5.0 新增按钮说明
-Waits until the session ends: indexing reads the whole game and takes a few GB of memory.,需等会话结束：建立索引会读取整个游戏，并占用数 GB 内存。,AddSyncIndexRow,0.5.0 新增按钮说明
+Waits until the session ends: indexing reads the whole game and takes a few GB of memory.,需等会话结束。建立索引时会读取整个游戏副本，并临时占用数 GB 运行内存（RAM）。,AddSyncIndexRow,0.5.0 新增按钮说明
 War and planets,战争与星球,InitializePlanets,页面副标题
 "Pick the war your sessions play. With Custom planets, click a planet to choose who holds it and what fights there; every HellForge player in a lobby you host plays with your planets.",选择你的会话所进行的战争。使用“自定义星球”时，点击一颗星球即可决定它由谁占据、那里有什么在战斗；你作为主机的大厅中，每位 HellForge 玩家都会使用你的星球。,InitializePlanets,页面说明
 Only changed,仅显示已更改,.ctor,星球过滤器
