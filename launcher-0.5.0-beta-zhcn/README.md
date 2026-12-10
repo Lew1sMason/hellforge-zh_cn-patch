@@ -7,12 +7,15 @@
 在仓库根目录运行：
 
 ```powershell
+curl.exe -fL -o work/mono.cecil.0.11.6.nupkg https://api.nuget.org/v3-flatcontainer/mono.cecil/0.11.6/mono.cecil.0.11.6.nupkg
 python -B work/build_launcher_0.5.0.py `
   --input-dir work/original-launcher-0.4.0-beta `
   --target-dir HellForge-0.5.0-beta-workspace/app/launcher
 ```
 
-`--input-dir` 放原版 0.4 的两个 DLL。`--target-dir` 指向官方 0.5 的 `app/launcher`，其上一级应有 `app-build.json` 与 `profile-templates.json`。脚本校验原件并生成 `work/release-0.5.0-beta/HellForge-0.5.0-beta-zhcn-806685d8.zip`。如需更换输出目录，可在本仓库的 `work` 下指定 `--out`。
+`--input-dir` 放原版 0.4 的两个 DLL。`--target-dir` 指向官方 0.5 的 `app/launcher`，其上一级应有 `app-build.json` 与 `profile-templates.json`。构建使用 .NET Framework 自带的 C# 编译器、.NET 10 运行时和通过 SHA-256 校验的 Mono.Cecil。玩家安装不需要这些构建依赖。
+
+发布包从已提交的代码构建，文件名为 `HellForge-0.5.0-beta-zhcn-<汉化Git提交前8位>.zip`，默认输出到 `work/release-0.5.0-beta/`。清单的 `commit` 是官方 HF 构建，`patch_commit` 是完整的汉化 Git 提交。可在本仓库的 `work` 下指定 `--out`。
 
 - `translation-diff.csv` 是应用人工裁定前的双 DLL 差异扫描，含旧、新调用位置和可复用译文。
 - `reviewed-callpoints.csv` 记录已核对的迁移位置，绑定本版原件哈希。它补充扫描器的自动对齐。
@@ -34,6 +37,8 @@ python -B work/build_launcher_0.5.0.py `
 
 补入版本切换、档案同步的固定界面提示、模组索引和星球卡片文案。`BackendMessage` 按英文原文移除后端前缀，这个匹配键必须保留。旧快照的错误正文来自共享程序集和后端，备份下拉项的旧说明来自已有记录，这两项仍需显示层处理。
 
-[银河战争官方名称对照](galactic-war-official-names.csv) 以发布包内置星图为条目范围，对照游戏构建 `25480438` 的英文与简中字符串 ID。`matched` 为同名对照，`matched_alias` 为核对过的官方标题别名，`not_found` 保留英文。星球 `268`（Luxuriant）的官方名称是「富源」，字符串 ID 为 `a8f91202`。对照表暂未接入运行时渲染，现有补丁仅替换启动器的固定显示文案。
+[银河战争官方名称对照](galactic-war-official-names.csv) 以发布包内置星图为条目范围，对照游戏构建 `25480438` 的英文与简中字符串 ID。`matched` 为同名对照，`matched_alias` 为核对过的官方别名或以官方单位名组成的组名，`not_found` 保留原文。星球 `268`（Luxuriant）的官方名称是「富源」，字符串 ID 为 `a8f91202`。
+
+启动器在卡片、星图标签和提示中查表显示译名，搜索同时接受中英文和原有编号。敌人下拉框三项的索引与保存值保持原样。地貌标识和战况来源使用[显示说明表](galactic-war-display.csv)，例如 `deciduous_base` 显示为「落叶林」。旧快照错误来自共享后端，仍按上一节说明处理。
 
 升级同一个 HF 版本的旧汉化时，先用旧补丁的 `uninstall.bat` 恢复三份原件，再用新版的 `install.bat`。两版分别保留各自的备份目录。

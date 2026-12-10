@@ -1,11 +1,13 @@
 """Build the HellForge 0.5.0-beta zh-CN drag-and-drop package from original DLLs."""
 
 import argparse
-from collections import defaultdict
+from collections import Counter, defaultdict
 import hashlib
 import json
+import os
 from pathlib import Path
 import struct
+import subprocess
 from tempfile import TemporaryDirectory
 from zipfile import ZIP_DEFLATED, ZipFile
 
@@ -17,6 +19,7 @@ PROJECT = ROOT / "launcher-0.5.0-beta-zhcn"
 DLL_PATHS = tuple(f"app/launcher/{module}.dll" for module in MODULES)
 PROFILE_PATH = "app/profile-templates.json"
 USER_STRING = 0x70000000
+CECIL_SHA256 = "d2a23832aaa948ba9a01acc42b5726e34c5f995958f1b30d45c0e7c70b3a72d5"
 
 
 def build_plan(old, new, translations, reviewed=(), extras=()):
@@ -219,6 +222,54 @@ def check_original(path, expected):
     return data
 
 
+def existing_strings(assembly):
+    return Counter((ref["type_path"], ref["method"], ref["text"]) for ref in assembly["ldstr"]
+                   if ref["type_path"] != "HellForge.Launcher.ChinesePlanetLabels")
+
+
+def embedded_resources(assembly):
+    base = assembly["rva2off"](assembly["u32"](assembly["cli"] + 24))
+    return {entry["name"]: assembly["data"][base + entry["offset"] + 4:
+            base + entry["offset"] + 4 + assembly["u32"](base + entry["offset"])]
+            for entry in assembly["res"]}
+
+
+def patch_planet_labels(launcher, staging, cecil_package):
+    labels = {}
+    names = read_csv(PROJECT / "galactic-war-official-names.csv")
+    descriptions = read_csv(PROJECT / "galactic-war-display.csv")
+    entries = [(row["catalog_english"], row["official_zh_cn"]) for row in names]
+    entries.extend((row["catalog_english"], row["display_zh_cn"]) for row in descriptions)
+    for english, chinese in entries:
+        if not chinese:
+            continue
+        if labels.setdefault(english, chinese) != chinese or any(char in english + chinese for char in "\t\r\n"):
+            raise ValueError(f"Invalid or conflicting planet label: {english!r}")
+    lookup = staging / "planet-labels.tsv"
+    lookup.write_text("".join(f"{en}\t{zh}\n" for en, zh in sorted(labels.items())), encoding="utf-8")
+
+    check_original(cecil_package, CECIL_SHA256)
+    cecil = staging / "Mono.Cecil.dll"
+    with ZipFile(cecil_package) as archive:
+        cecil.write_bytes(archive.read("lib/net40/Mono.Cecil.dll"))
+    compiler = Path(os.environ["SystemRoot"]) / "Microsoft.NET/Framework64/v4.0.30319/csc.exe"
+    tool = staging / "PatchPlanetLabels.exe"
+    config = staging / "PatchPlanetLabels.runtimeconfig.json"
+    config.write_text(json_text({"runtimeOptions": {"tfm": "net10.0", "framework": {
+        "name": "Microsoft.NETCore.App", "version": "10.0.0"}}}), encoding="utf-8")
+    subprocess.run([str(compiler), "/nologo", "/optimize+", "/codepage:65001", f"/out:{tool}",
+                    f"/reference:{cecil}", str(ROOT / "work" / "PatchPlanetLabels.cs")], check=True)
+    pending = staging / "launcher-with-planet-labels.dll"
+    subprocess.run(["dotnet", "exec", "--runtimeconfig", str(config), str(tool), str(launcher),
+                    str(pending), str(lookup)], check=True)
+    before, after = read_assembly(launcher), read_assembly(pending)
+    if (before["assembly_info"] != after["assembly_info"] or existing_strings(before) != existing_strings(after)
+            or embedded_resources(before) != embedded_resources(after)):
+        raise ValueError("Planet label pass changed existing launcher strings, identity, or embedded resources")
+    pending.replace(launcher)
+    return hashlib.sha256(launcher.read_bytes()).hexdigest()
+
+
 def package(staging, out, manifest):
     files = manifest["files"]
     calls = []
@@ -227,7 +278,7 @@ def package(staging, out, manifest):
         calls.append(f'call :%~1 {windows_path} {hashes["original"]} {hashes["patched"]} || exit /b 1')
 
     templates = PROJECT / "installer" / "batch"
-    name = f'HellForge-{manifest["version"]}-zhcn-{manifest["commit"]}.zip'
+    name = f'HellForge-{manifest["version"]}-zhcn-{manifest["patch_commit"][:8]}.zip'
     pending = staging / name
     with ZipFile(pending, "w", compression=ZIP_DEFLATED) as archive:
         for script in ("install.bat", "uninstall.bat"):
@@ -254,6 +305,7 @@ def main():
     parser.add_argument("--target-dir", type=Path, required=True, help="original 0.5 app/launcher directory")
     parser.add_argument("--project", type=Path, default=ROOT / "launcher-0.4.0-beta-zhcn")
     parser.add_argument("--out", type=Path, default=ROOT / "work" / "release-0.5.0-beta")
+    parser.add_argument("--cecil-package", type=Path, default=ROOT / "work" / "mono.cecil.0.11.6.nupkg")
     args = parser.parse_args()
 
     out = args.out.resolve()
@@ -268,6 +320,9 @@ def main():
 
     original_manifest = read_json(args.project / "installer" / "manifest.json")["files"]
     manifest = read_json(PROJECT / "installer" / "manifest.json")
+    manifest["patch_commit"] = subprocess.check_output(
+        ["git", "-c", f"safe.directory={ROOT.as_posix()}", "rev-parse", "HEAD"], cwd=ROOT, text=True
+    ).strip()
     for relative in DLL_PATHS:
         check_original(inputs / Path(relative).name, original_manifest[relative]["original"])
     target_root = target.parent.parent
@@ -300,6 +355,8 @@ def main():
             destination = staging / relative
             destination.parent.mkdir(parents=True, exist_ok=True)
             patched, verified = write_dll(new, plan, destination)
+            if module == MODULES[0]:
+                patched = patch_planet_labels(destination, staging, args.cecil_package.resolve())
             manifest["files"][relative]["patched"] = patched
             report[module] = {"patched_operands": len(plan), "verified_call_sites": verified,
                               "unmapped_previous_translations": unresolved, "explicit_overrides": overrides}
