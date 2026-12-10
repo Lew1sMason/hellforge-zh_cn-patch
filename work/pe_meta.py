@@ -368,6 +368,7 @@ for mi, m in enumerate(methoddefs):
                     'type': tn,
                     'type_path': type_path(tdef + 1) if tdef is not None else tn,
                     'method': s_heap(m[3]),
+                    'method_row': mi + 1,
                     'us_index': idx,
                     'il_offset': ip,
                     'operand_offset': code + ip + 1,

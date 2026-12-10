@@ -1,0 +1,35 @@
+{
+  "hellforge-editor": {
+    "id": "hellforge.editor",
+    "name": {
+      "original": "HellForge Editor",
+      "translation": "HellForge 编辑器"
+    },
+    "description": {
+      "original": "The in-game editor: press F8 in game to change the stats of weapons, stratagems, armor, vehicles and boosters live. Changes are saved; in co-op everyone plays with the host's.",
+      "translation": "游戏内编辑器。按 F8 可实时修改武器、战略配备、护甲、载具和强化资源的数值。改动会保存，合作游戏中所有玩家都使用主机的改动。"
+    }
+  },
+  "hell-forge": {
+    "id": "skyeshade.hell-forge",
+    "name": {
+      "original": "Hell Forge Difficulty",
+      "translation": "Hell Forge 难度"
+    },
+    "description": {
+      "original": "Difficulty 11, after Super Helldive: twice the map size, far more enemies and objectives, 72-minute missions, and every mission paired with a second one. Unlocked with Super Helldive: press Difficulty Up past it on the war table.",
+      "translation": "难度 11，比「超级绝地俯冲」更高。地图规模翻倍，大幅增加敌人和目标。每个任务限时 72 分钟，并配有第二个任务。解锁「超级绝地俯冲」后，在战争桌上继续提高难度即可选择。"
+    }
+  },
+  "vanilla-plus": {
+    "id": "skyeshade.vanilla-plus",
+    "name": {
+      "original": "Vanilla Plus",
+      "translation": "原版增强"
+    },
+    "description": {
+      "original": "Small fixes to how the game plays: blue stratagem beacons stick where you throw them, your hellpod steers over any ground, and reinforcements drop at their beacon.",
+      "translation": "原版玩法的小幅修正。蓝色战略配备信标会留在投掷落点，绝地喷射舱可在任何地形上方操控，增援会降落在增援信标处。"
+    }
+  }
+}

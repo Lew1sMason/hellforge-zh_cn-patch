@@ -1,5 +1,25 @@
 # HANDOFF（2026-11-18）
 
+## 2026-12-10 Launcher 版本差异扫描
+
+现用 HF 安装在工作区外。工作区把官方 0.5 Windows 程序放在 `HellForge-0.5.0-beta-workspace/`，不复制游戏数据。旧版预览保留，用于 0.4 汉化的回归。两份 0.4 原版 DLL 从旧补丁备份取用，SHA-256 与 0.4 安装清单一致，放在 `work/original-launcher-0.4.0-beta/`。
+
+从本仓库运行：
+
+```powershell
+python -B work/scan_launcher_diff.py `
+  --old work/original-launcher-0.4.0-beta `
+  --new HellForge-0.5.0-beta-workspace/app/launcher `
+  --previous-project launcher-0.4.0-beta-zhcn `
+  --out work/launcher-0.4-to-0.5.csv
+```
+
+报告每行对应一个新版 `ldstr` 调用，另列未对齐的旧版调用。`reusable` 带入旧译，`unchanged` 有对应原文但无已审译文，`changed` 是同一方法内疑似改写，`added` 是旧 DLL 中没有该原文的候选。`ambiguous` 和 `unmapped_old` 附同文候选位置供人工判断。`removed` 表示旧调用未对齐，且新版中找不到同文。先审 `changed`、`added` 和有候选的条目，再确认哪些是界面文案。`reusable` 会预填 `new_translation`，其中保留旧译刻意留空的情况。该表供人工审阅，不直接作为构建配置。
+
+省略 `--previous-project` 可以比较其他两个版本的原版 DLL。该参数复用现有 0.4 译表和调用点规则。扫描沿用 [PR #1](https://github.com/Lew1sMason/hellforge-zh_cn-patch/pull/1) 的方法内字符串序列对齐思路。档案模板 JSON 另行处理。现有拖拽安装脚本继续安装预构建文件。
+
+实测官方安装包解出的版本为 `0.5.0-beta`（`806685d8`），两个 DLL 和档案模板 JSON 的原版哈希均与 PR 清单一致。两版共核对 3,423 → 4,278 个 `ldstr` 调用位置，新版预填旧译 697 处。PR 的 63 条补译文案均找到对应调用点。同版对照的 3,423 处位置全部原位匹配。
+
 交接给新会话。只读本文件与所列文件即可继续，不要重新搜索已核实内容。
 
 ## 工作区与授权
