@@ -41,4 +41,6 @@ python -B work/build_launcher_0.5.0.py `
 
 启动器在卡片、星图标签和提示中查表显示译名，搜索同时接受中英文和原有编号。敌人下拉框三项的索引与保存值保持原样。地貌标识和战况来源使用[显示说明表](galactic-war-display.csv)，例如 `deciduous_base` 显示为「落叶林」。旧快照错误来自共享后端，仍按上一节说明处理。
 
+模组页的折叠和展开卡片使用[内置模组译表](bundled-mod-labels.json)，覆盖 HellForge 编辑器、Hell Forge 难度与原版增强。仅在模组 ID 和原文都匹配时替换显示文本。模组清单、版本、联机校验和 F8 编辑器本体保持原样。
+
 升级同一个 HF 版本的旧汉化时，先用旧补丁的 `uninstall.bat` 恢复三份原件，再用新版的 `install.bat`。两版分别保留各自的备份目录。

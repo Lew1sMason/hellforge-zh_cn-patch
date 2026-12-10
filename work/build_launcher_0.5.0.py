@@ -223,8 +223,9 @@ def check_original(path, expected):
 
 
 def existing_strings(assembly):
+    generated = {"HellForge.Launcher.ChinesePlanetLabels", "HellForge.Launcher.ChineseBundledModLabels"}
     return Counter((ref["type_path"], ref["method"], ref["text"]) for ref in assembly["ldstr"]
-                   if ref["type_path"] != "HellForge.Launcher.ChinesePlanetLabels")
+                   if ref["type_path"] not in generated)
 
 
 def embedded_resources(assembly):
@@ -234,7 +235,23 @@ def embedded_resources(assembly):
             for entry in assembly["res"]}
 
 
-def patch_planet_labels(launcher, staging, cecil_package):
+def bundled_mod_labels(staging, app):
+    rows = []
+    for folder, labels in read_json(PROJECT / "bundled-mod-labels.json").items():
+        mod = read_json(app / "bundled-mods" / folder / "hellforge-mod.json")
+        if mod["id"] != labels["id"]:
+            raise ValueError(f"Bundled mod ID changed: {folder}")
+        for field in ("name", "description"):
+            original, translated = labels[field]["original"], labels[field]["translation"]
+            if mod[field] != original or any(char in original + translated for char in "\t\r\n"):
+                raise ValueError(f"Bundled mod {field} changed: {folder}")
+            rows.append(f"{mod['id']}\t{original}\t{translated}\n")
+    path = staging / "bundled-mod-labels.tsv"
+    path.write_text("".join(rows), encoding="utf-8")
+    return path
+
+
+def patch_display_labels(launcher, staging, cecil_package, app):
     labels = {}
     names = read_csv(PROJECT / "galactic-war-official-names.csv")
     descriptions = read_csv(PROJECT / "galactic-war-display.csv")
@@ -253,19 +270,20 @@ def patch_planet_labels(launcher, staging, cecil_package):
     with ZipFile(cecil_package) as archive:
         cecil.write_bytes(archive.read("lib/net40/Mono.Cecil.dll"))
     compiler = Path(os.environ["SystemRoot"]) / "Microsoft.NET/Framework64/v4.0.30319/csc.exe"
-    tool = staging / "PatchPlanetLabels.exe"
-    config = staging / "PatchPlanetLabels.runtimeconfig.json"
+    tool = staging / "PatchLauncherLabels.exe"
+    config = staging / "PatchLauncherLabels.runtimeconfig.json"
     config.write_text(json_text({"runtimeOptions": {"tfm": "net10.0", "framework": {
         "name": "Microsoft.NETCore.App", "version": "10.0.0"}}}), encoding="utf-8")
     subprocess.run([str(compiler), "/nologo", "/optimize+", "/codepage:65001", f"/out:{tool}",
-                    f"/reference:{cecil}", str(ROOT / "work" / "PatchPlanetLabels.cs")], check=True)
-    pending = staging / "launcher-with-planet-labels.dll"
+                    f"/reference:{cecil}", str(ROOT / "work" / "PatchLauncherLabels.cs")], check=True)
+    pending = staging / "launcher-with-display-labels.dll"
+    mods = bundled_mod_labels(staging, app)
     subprocess.run(["dotnet", "exec", "--runtimeconfig", str(config), str(tool), str(launcher),
-                    str(pending), str(lookup)], check=True)
+                    str(pending), str(lookup), str(mods)], check=True)
     before, after = read_assembly(launcher), read_assembly(pending)
     if (before["assembly_info"] != after["assembly_info"] or existing_strings(before) != existing_strings(after)
             or embedded_resources(before) != embedded_resources(after)):
-        raise ValueError("Planet label pass changed existing launcher strings, identity, or embedded resources")
+        raise ValueError("Display label pass changed existing launcher strings, identity, or embedded resources")
     pending.replace(launcher)
     return hashlib.sha256(launcher.read_bytes()).hexdigest()
 
@@ -356,7 +374,7 @@ def main():
             destination.parent.mkdir(parents=True, exist_ok=True)
             patched, verified = write_dll(new, plan, destination)
             if module == MODULES[0]:
-                patched = patch_planet_labels(destination, staging, args.cecil_package.resolve())
+                patched = patch_display_labels(destination, staging, args.cecil_package.resolve(), target_root / "app")
             manifest["files"][relative]["patched"] = patched
             report[module] = {"patched_operands": len(plan), "verified_call_sites": verified,
                               "unmapped_previous_translations": unresolved, "explicit_overrides": overrides}

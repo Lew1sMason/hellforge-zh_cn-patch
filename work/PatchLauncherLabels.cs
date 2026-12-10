@@ -6,7 +6,7 @@ using System.Text;
 using Mono.Cecil;
 using Mono.Cecil.Cil;
 
-static class PatchPlanetLabels
+static class PatchLauncherLabels
 {
     static MethodReference StringMethod(ModuleDefinition module, string name, TypeReference result,
         bool instance, params TypeReference[] arguments)
@@ -53,14 +53,15 @@ static class PatchPlanetLabels
         EmitLookup(il, compare, labels, first, pivot, fallback, order);
     }
 
-    static MethodDefinition AddLookup(TypeDefinition type, KeyValuePair<string, string>[] labels)
+    static MethodDefinition AddLookup(TypeDefinition type, KeyValuePair<string, string>[] labels,
+        bool separateFallback = false)
     {
         var ts = type.Module.TypeSystem;
-        var method = Method(type, "Display", ts.String, ts.String);
+        var method = Method(type, "Display", ts.String, separateFallback ? new[] { ts.String, ts.String } : new[] { ts.String });
         var order = new VariableDefinition(ts.Int32);
         method.Body.Variables.Add(order);
         var il = method.Body.GetILProcessor();
-        var fallback = il.Create(OpCodes.Ldarg_0);
+        var fallback = il.Create(separateFallback ? OpCodes.Ldarg_1 : OpCodes.Ldarg_0);
         var compare = StringMethod(type.Module, "CompareOrdinal", ts.Int32, false, ts.String, ts.String);
         EmitLookup(il, compare, labels, 0, labels.Length, fallback, order);
         il.Append(fallback);
@@ -159,6 +160,11 @@ static class PatchPlanetLabels
             throw new InvalidDataException(method.FullName + ": expected " + count + " sites, found " + sites.Length);
         var il = method.Body.GetILProcessor();
         foreach (var site in sites) il.InsertAfter(site, il.Create(OpCodes.Call, transform));
+        WidenBranches(method);
+    }
+
+    static void WidenBranches(MethodDefinition method)
+    {
         // Widen short branches before Cecil recomputes offsets for the longer method bodies.
         foreach (var instruction in method.Body.Instructions)
             if (instruction.OpCode.OperandType == OperandType.ShortInlineBrTarget)
@@ -172,6 +178,54 @@ static class PatchPlanetLabels
         {OpCodes.Ble_S, OpCodes.Ble}, {OpCodes.Ble_Un_S, OpCodes.Ble_Un}, {OpCodes.Blt_S, OpCodes.Blt},
         {OpCodes.Blt_Un_S, OpCodes.Blt_Un}, {OpCodes.Leave_S, OpCodes.Leave}
     };
+
+    static void PatchModCards(ModuleDefinition module, MethodDefinition[] methods, string path)
+    {
+        var labels = new SortedDictionary<string, string>(StringComparer.Ordinal);
+        foreach (var line in File.ReadLines(path, Encoding.UTF8))
+        {
+            var row = line.Split('\t');
+            labels.Add(row[0] + "\t" + row[1], row[2]);
+        }
+        var type = new TypeDefinition("HellForge.Launcher", "ChineseBundledModLabels",
+            TypeAttributes.NotPublic | TypeAttributes.Abstract | TypeAttributes.Sealed, module.TypeSystem.Object);
+        module.Types.Add(type);
+        var lookup = AddLookup(type, labels.ToArray(), true);
+        var text = module.TypeSystem.String;
+        var display = Method(type, "DisplayModText", text, text, text);
+        var concat = StringMethod(module, "Concat", text, false, text, text, text);
+        var il = display.Body.GetILProcessor();
+        il.Emit(OpCodes.Ldarg_1);
+        il.Emit(OpCodes.Ldstr, "\t");
+        il.Emit(OpCodes.Ldarg_0);
+        il.Emit(OpCodes.Call, concat);
+        il.Emit(OpCodes.Ldarg_0);
+        il.Emit(OpCodes.Call, lookup);
+        il.Emit(OpCodes.Ret);
+
+        var rowMethod = methods.Single(m => m.Name == "ModRow");
+        var getId = (MethodReference)rowMethod.Body.Instructions.First(i => Calls(i, "ModManifest", "get_Id")).Operand;
+        foreach (var method in new[] { rowMethod, methods.Single(m => m.Name == "Details" &&
+            m.Parameters.Count != 0 && m.Parameters[0].ParameterType.Name == "ModManifest") })
+        {
+            var sites = method.Body.Instructions.Where(i => Calls(i, "ModManifest", "get_Name") ||
+                Calls(i, "ModManifest", "get_Description")).ToArray();
+            int expected = method == rowMethod ? 4 : 2;
+            if (sites.Length != expected)
+                throw new InvalidDataException(method.FullName + ": expected " + expected + " display getters, found " + sites.Length);
+            var body = method.Body.GetILProcessor();
+            foreach (var site in sites)
+            {
+                var mod = body.Create(OpCodes.Ldarg_1);
+                var id = body.Create(OpCodes.Callvirt, getId);
+                body.InsertAfter(site, mod);
+                body.InsertAfter(mod, id);
+                body.InsertAfter(id, body.Create(OpCodes.Call, display));
+            }
+            WidenBranches(method);
+        }
+        Console.WriteLine("Localized " + labels.Count + " bundled mod card labels.");
+    }
 
     static void Main(string[] args)
     {
@@ -222,6 +276,7 @@ static class PatchPlanetLabels
                 ((MethodReference)i.Operand).Parameters[1].ParameterType.FullName.Contains("IEnumerable")).ToArray();
             if (joins.Length != 4) throw new InvalidDataException("Expected three name lists and one sentence join");
             Insert(describe, i => Array.IndexOf(joins, i) >= 0 && i != joins[3], list, 3);
+            PatchModCards(module, methods, args[3]);
             module.Write(args[1]);
             Console.WriteLine("Localized planet display and bilingual search with " + labels.Count + " labels.");
         }
